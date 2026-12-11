@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crossfit-config
+data:
+  DB_HOST: mysql
+  DB_NAME: crossfit_tracker
+  APP_SERVER_URL: http://app-server:4000
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: crossfit-secret
+type: Opaque
+stringData:
+  DB_USER: crossfit_app
+  DB_PASSWORD: local-app-only
+  MYSQL_ROOT_PASSWORD: local-root-only
+  JWT_SECRET: local-test-secret-not-for-production
