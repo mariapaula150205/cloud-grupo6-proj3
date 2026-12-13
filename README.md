@@ -1,97 +1,142 @@
-# CrossFit Tracker — Projeto 1 (Computação em Nuvem)
+# CrossFit Tracker — Projeto 3 (Computação em Nuvem)
 
 ## 1. Introdução
 
-Este projeto consiste no desenvolvimento de um ambiente de nuvem para hospedar o backend do **CrossFit Tracker**, uma aplicação para registro de treinos (WODs), acompanhamento de exercícios e controle de recordes pessoais (PRs) em CrossFit.
+Este projeto consiste na evolução da infraestrutura desenvolvida no Projeto 1 do CrossFit Tracker, uma aplicação para registro de treinos (WODs), acompanhamento de exercícios e controle de recordes pessoais (PRs) em CrossFit.
+
+Nesta etapa, a infraestrutura anteriormente baseada em máquinas virtuais foi adaptada para uma arquitetura de containers, utilizando Docker e Kubernetes por meio do Minikube. Também foi implementado um pipeline de CI/CD com GitHub Actions para a execução automatizada de testes.
 
 ## 2. Objetivo
 
-Implementar um ambiente de nuvem com no mínimo 3 VMs, contendo:
+Implementar uma infraestrutura baseada em Kubernetes, contemplando:
 
-- Uma VM de **Front-End**, responsável por receber as requisições da aplicação cliente;
-- Uma VM de **App Server**, responsável pela lógica de negócio e pelos endpoints da API;
-- Uma VM de **Banco de Dados**, responsável por persistir os dados da aplicação.
-
-Como caso de uso, será implementado um conjunto inicial de 5 funcionalidades/chamadas de API integradas ao banco de dados, cobrindo o fluxo essencial da aplicação: cadastro de usuário, login, registro de treino, registro de exercício executado (com detecção de recorde pessoal) e consulta de histórico.
+- Três Pods de Front-End com balanceamento de carga;
+- Um Pod de App Server;
+- Um Pod de Banco de Dados MySQL;
+- Ingress Controller baseado em NGINX;
+- Sete testes unitários;
+- Três testes de integração;
+- Dois testes End-to-End (E2E);
+- Pipeline automatizado utilizando GitHub Actions.
 
 ## 3. Arquitetura da Solução
 
-Optou-se pela **Opção 2 (Sem Proxy Reverso)**, por reduzir a complexidade de configuração mantendo a separação exigida entre rede externa, rede interna e as camadas da aplicação.
+A arquitetura mantém a separação entre as camadas da aplicação desenvolvida no Projeto 1, substituindo as máquinas virtuais por containers gerenciados pelo Kubernetes.
 
-### 3.1 Componentes
+| Componente | Quantidade de Pods | Tecnologia |
+|---|---:|---|
+| Front-End Gateway | 3 | Node.js / Express |
+| App Server / API | 1 | Node.js / Express |
+| Banco de Dados | 1 | MySQL |
 
-| VM | Papel | Tecnologia |
+As requisições são recebidas pelo NGINX Ingress Controller e distribuídas entre as três réplicas do Front-End Gateway. O gateway encaminha as requisições ao App Server, responsável pela lógica de negócio e pela comunicação com o banco de dados.
+
+O MySQL utiliza um Persistent Volume Claim (PVC), garantindo a persistência dos dados independentemente da recriação do Pod, desde que o volume seja preservado.
+
+**Fluxo da aplicação:**
+
+Cliente → NGINX Ingress → Front-End Gateway → App Server → MySQL.
+
+## 4. Funcionalidades da Aplicação
+
+Foram mantidas as cinco funcionalidades principais do Projeto 1.
+
+| # | Funcionalidade | Endpoint |
 |---|---|---|
-| VM1 | Front-End (Webserver) | Node.js / Express |
-| VM2 | App Server / API | Node.js / Express |
-| VM3 | Banco de Dados | MySQL |
+| 1 | Cadastro de usuário | POST /api/users |
+| 2 | Login do usuário | POST /api/auth/login |
+| 3 | Registro de treino | POST /api/wods |
+| 4 | Registro de exercício e recorde pessoal | POST /api/exercise-entries |
+| 5 | Consulta do histórico | GET /api/users/:id/history |
 
-O cliente da aplicação é um aplicativo mobile (React Native + Expo) que consome os endpoints expostos pela VM1, que por sua vez encaminha as requisições para a VM2 processar a lógica de negócio e acessar o banco de dados na VM3.
+## 5. Testes Automatizados
 
-## 4. Funcionalidades / Chamadas de API (Escopo Inicial — 5)
+### 5.1 Testes Unitários
 
-| # | Funcionalidade | Endpoint | Tabelas envolvidas |
-|---|---|---|---|
-| 1 | Cadastro de usuário | `POST /api/users` | `users` |
-| 2 | Login do usuário | `POST /api/auth/login` | `users` |
-| 3 | Registro de um WOD (treino) | `POST /api/wods` | `wods` |
-| 4 | Registro de execução de exercício (com detecção automática de PR) | `POST /api/exercise-entries` | `exercise_entries`, `personal_records` |
-| 5 | Consulta do histórico de treinos do usuário | `GET /api/users/:id/history` | `wods`, `exercise_entries` |
+Foram implementados sete testes unitários responsáveis por verificar as funções de validação da aplicação:
 
-Cada endpoint realiza uma operação real de escrita ou leitura no MySQL hospedado na VM3, validando o fluxo completo: **App Mobile → Front-End (VM1) → API (VM2) → Banco de Dados (VM3)**.
+- Aceitação de texto válido;
+- Rejeição de texto vazio ou inválido;
+- Aceitação de e-mail válido;
+- Rejeição de e-mail inválido;
+- Aceitação de peso positivo;
+- Rejeição de peso inválido;
+- Validação do formato de data.
 
-## 5. Modelo de Dados
+### 5.2 Testes de Integração
 
-```sql
-users (id, name, email, password_hash, created_at)
-wods (id, user_id, name, date, notes, created_at)
-exercise_entries (id, wod_id, exercise_name, weight, reps, sets, created_at)
-personal_records (id, user_id, exercise_name, best_weight, achieved_at)
-```
+Foram implementados três testes de integração para verificar a comunicação entre a API e o banco de dados MySQL:
 
-## 6. Tecnologias Utilizadas
+- Cadastro e persistência de usuário;
+- Login e validação de credenciais;
+- Registro de exercício e atualização do recorde pessoal.
 
-- **Infraestrutura:** 3 VMs Linux (Ubuntu), rede virtual externa e interna segregadas
-- **Front-End (Webserver):** Node.js + Express
-- **App Server / API:** Node.js + Express
-- **Banco de Dados:** MySQL
-- **Cliente:** Aplicativo mobile em React Native + Expo
-- **Controle de versão:** Git/GitHub (repositório compartilhado do grupo)
+### 5.3 Testes End-to-End (E2E)
 
-## 7. App Mobile (Expo)
+Foram implementados dois testes E2E para validar os fluxos completos do backend:
 
-O cliente (`mobile-app/`) é um app Expo/React Native que consome a API através do gateway (VM1). O `vagrant up` sozinho já deixa tudo rodando, incluindo o Expo: a VM `frontend` instala Node/Expo e sobe o Metro (bundler) como serviço systemd (`mobile-expo`), do mesmo jeito que já faz com o gateway. Quem roda `vagrant up` não precisa ter Node/Expo instalados — só Vagrant + VirtualBox, como já era o objetivo original.
+- Cadastro, login, registro de treino e consulta de histórico;
+- Registro de treino, exercícios, detecção de recordes pessoais e consulta de histórico.
 
-### Como rodar
+As requisições dos testes E2E passam pelo Front-End Gateway, App Server e banco de dados.
 
-```bash
-vagrant up
-```
+## 6. Pipeline CI/CD
 
-Isso já sobe as 3 VMs **e** o Metro dentro da VM `frontend`. Pra pegar a URL de conexão (o Metro roda sem terminal interativo dentro da VM, então não tem QR code pra escanear direto):
+O pipeline foi desenvolvido utilizando GitHub Actions e está configurado no arquivo `.github/workflows/ci.yml`.
 
-```bash
-vagrant ssh frontend -c "sudo journalctl -u mobile-expo -n 50"
-```
+O workflow é acionado automaticamente a cada push na branch main e a cada Pull Request direcionado à main.
 
-Procure a linha com `exp://<ip>:8081` e digite esse endereço no Expo Go via "Enter URL manually" (ou escaneie o QR se preferir gerar um a partir dessa URL).
+Os testes são executados em runners hospedados pelo GitHub, utilizando Node.js e Docker Compose para a inicialização do ambiente de testes.
 
-Alternativa pra desenvolvimento ativo (recomendada no dia a dia): rodar o Expo direto na sua máquina em vez de depender do que está na VM — dá terminal interativo (QR code, atalhos `a`/`i`/`w`, simulador/emulador) e não depende da pasta compartilhada do Vagrant propagar as mudanças de arquivo em tempo real (o que a VM sozinha não garante bem). Pra isso:
+O pipeline contempla:
 
-```bash
-./dev-up.sh
-```
+- Configuração do ambiente;
+- Execução dos testes unitários;
+- Inicialização dos containers da aplicação;
+- Execução dos testes de integração;
+- Execução dos testes E2E;
+- Remoção do ambiente de testes.
 
-ou manualmente `cd mobile-app && npm install && npx expo start`.
+O deployment no Minikube é realizado manualmente, conforme permitido na especificação do projeto.
 
-### Conectando ao backend
+## 7. Tecnologias Utilizadas
 
-O app fala com a API sempre através do gateway (VM1), nunca direto com o app server (VM2) — ver `src/services/api/client.ts`. O `Vagrantfile` encaminha as portas `3000` (API/gateway) e `8081` (Metro) da VM `frontend` para as mesmas portas do host físico.
+- Docker;
+- Docker Compose;
+- Kubernetes;
+- Minikube;
+- NGINX Ingress Controller;
+- Node.js e Express;
+- MySQL;
+- React Native e Expo;
+- Node.js Test Runner;
+- Git e GitHub;
+- GitHub Actions.
 
-O IP do servidor é configurável dentro do app (tela de Login ou Configurações > Conexão), salvo no dispositivo — não é mais fixo no código. Por padrão o app tenta detectar automaticamente via `Constants.expoConfig.hostUri` (o mesmo host que serviu o Metro pro celular); se precisar, dá pra digitar manualmente. O `Vagrantfile` também detecta o IP da máquina física sozinho (função `detect_host_lan_ip`, roda no host) e configura o Metro pra anunciar esse IP corretamente no manifest — não precisa editar nada à mão pra isso funcionar em outro notebook/rede.
+## 8. Resultados Obtidos
 
-## 8. Equipe
+A infraestrutura foi implantada e validada localmente utilizando o Minikube.
 
-Luiza Lopes 
-Maria Manzini
-Rafael Ramos 
+| Validação | Resultado |
+|---|---|
+| Pods da aplicação em execução | 5/5 |
+| Testes unitários aprovados | 7/7 |
+| Testes de integração aprovados | 3/3 |
+| Testes E2E aprovados | 2/2 |
+| Pipeline GitHub Actions | Sucesso |
+| Cadastro de usuário através do Ingress | Sucesso |
+| Balanceamento de carga | Sucesso |
+
+Para validar o balanceamento de carga, foram realizadas 15 requisições através do NGINX Ingress. Cada uma das três réplicas do Front-End Gateway respondeu a cinco requisições, demonstrando uma distribuição uniforme e o comportamento Round Robin durante o teste.
+
+Também foi realizado um cadastro de usuário através do Ingress, comprovando a comunicação entre as camadas da aplicação e o banco de dados.
+
+## 9. Execução do Projeto
+
+As instruções completas para construção das imagens, implantação no Minikube, configuração do Ingress e execução dos testes estão disponíveis no arquivo [README-PROJETO3.md](README-PROJETO3.md).
+
+## 10. Equipe
+
+- Luiza Lopes
+- Maria Manzini
+- Rafael Ramos
